@@ -1,20 +1,14 @@
-import fs from "fs/promises";
-import { exit } from "process";
-
-import { logger } from "./logger.js";
+import fs from "node:fs/promises";
 import { collectRewards } from "./collect-rewards.js";
-import { updateReadme } from "./update-readme.js";
+import { updateStatus } from "./update-status.js";
+import { logger } from "./logger.js";
 
-let userUniqueID = await fs.readFile("src/username.txt", "utf8");
-userUniqueID = userUniqueID.trim();
+const userUniqueID = process.env["8BP_UNIQUE_ID"]?.trim();
 
-async function main() {
-  const rewards = await collectRewards(userUniqueID);
-
-  await updateReadme(rewards);
-
-  logger("success", "🤖 Script complete.");
-
-  exit();
+if (!userUniqueID) {
+  throw new Error("Missing 8BP_UNIQUE_ID. Add it as a GitHub Actions repository secret.");
 }
-main();
+
+const rewards = await collectRewards(userUniqueID);
+await updateStatus(rewards);
+logger("success", "Reward availability report updated. No rewards were automatically claimed.");
