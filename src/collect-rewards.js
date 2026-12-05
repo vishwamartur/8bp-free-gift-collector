@@ -6,7 +6,7 @@ import { makeRewardData } from "./utils.js";
 /**
  *
  * @param {string} userUniqueID
- * @returns {string[]}
+ * @returns {Promise<string[]>}
  *
  */
 export const collectRewards = async (userUniqueID) => {
@@ -38,9 +38,9 @@ export const collectRewards = async (userUniqueID) => {
     logger("info", `🌐 Navigating to ${pageUrl}`);
     await page.goto(pageUrl, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    logger("debug", `✅ Navigation complete, waiting for login button.`);
+    logger("debug", "✅ Navigation complete, waiting for login button.");
 
-    const LOGIN_SELECTOR = 'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in")]';
+    const LOGIN_SELECTOR = 'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
     logger("debug", `⏳ Waiting for selector: ${LOGIN_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
 
     let loginButton;
@@ -81,7 +81,7 @@ export const collectRewards = async (userUniqueID) => {
 
     await inputHandle.type(userUniqueID, { delay });
 
-    const GO_SELECTOR = 'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in")]';
+    const GO_SELECTOR = 'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
     logger("debug", `⏳ Waiting for selector: ${GO_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
 
     const goButton = await page.waitForSelector(GO_SELECTOR, {
@@ -130,7 +130,7 @@ export const collectRewards = async (userUniqueID) => {
       throw new Error("Shop did not expose visible product cards; see Shop diagnostics above.", { cause: error });
     }
 
-    let rewards = [];
+    const rewards = [];
     const PRODUCTS_SELECTOR = ".product-list-item";
     logger("debug", `🔍 Searching for products with selector: ${PRODUCTS_SELECTOR}`);
     const products = await page.$$(PRODUCTS_SELECTOR);
@@ -147,7 +147,11 @@ export const collectRewards = async (userUniqueID) => {
         continue;
       }
 
-      const price = (await priceButton.evaluate((el) => el.textContent.trim())).toUpperCase();
+      const price = (await priceButton.evaluate((el) =>
+        (el.textContent || el.innerText || "")
+          .replace(/\s+/g, " ")
+          .trim()
+      )).toUpperCase();
 
       const imageElement = await product.$("img");
       const imageSrc = imageElement
@@ -166,9 +170,13 @@ export const collectRewards = async (userUniqueID) => {
         quantity = await quantityElement.evaluate((el) => el.textContent.trim());
       }
 
-      logger("info", `🚲 [${index + 1}/${N}] ${price} ${name}`);
+      logger("info", `🚲 [${index + 1}/${N}] ${price || "(empty)"} ${name}`);
 
-      if (price === "FREE" || price === "CLAIMED") {
+      const isFreeOrClaimed =
+        /\b(FREE|CLAIMED|CLAIM|GET IT|GET NOW)\b/i.test(price) ||
+        /^0(?:\.0+)?$/.test(price);
+
+      if (isFreeOrClaimed) {
         logger("info", `⏳ Claiming: [${index + 1}/${N}]`);
         await priceButton.click();
         rewards.push(makeRewardData(imageSrc, name, quantity));
