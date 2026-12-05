@@ -1,8 +1,6 @@
 name: Collect free Gifts
 
 on:
-  schedule:
-    - cron: "0 14 * * *" # 2:00 PM UTC (10:00 AM ET)
   workflow_dispatch:
 
 permissions:
