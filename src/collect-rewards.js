@@ -33,10 +33,25 @@ export const collectRewards = async (userUniqueID) => {
   const LOGIN_SELECTOR = 'xpath//html/body/div[1]/div/div[1]/div/div[2]/header/div[3]/div/button[1]';
   logger("debug", `⏳ Waiting for selector: ${LOGIN_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
   
-  const loginButton = await page.waitForSelector(
-    LOGIN_SELECTOR,
-    { visible: true, timeout: TIMEOUT }
-  );
+  let loginButton;
+  try {
+    loginButton = await page.waitForSelector(
+      LOGIN_SELECTOR,
+      { visible: true, timeout: TIMEOUT }
+    );
+  } catch (error) {
+    const pageDiagnostics = await page.evaluate(() => ({
+      title: document.title,
+      url: location.href,
+      buttons: [...document.querySelectorAll("button")]
+        .map((button) => button.innerText.trim())
+        .filter(Boolean)
+        .slice(0, 40),
+      bodyText: document.body?.innerText?.slice(0, 4000) ?? "",
+    }));
+    logger("error", `Login selector timed out. Page diagnostics: ${JSON.stringify(pageDiagnostics)}`);
+    throw error;
+  }
 
   if (loginButton) {
     logger("debug", "🔍 Login button found, clicking.");
