@@ -85,7 +85,32 @@ export const collectRewards = async (userUniqueID) => {
     await goButton.click();
     logger("success", "✅ User logged in.");
 
-    await page.waitForSelector(".product-list-item", { timeout: TIMEOUT });
+    // The shop may render an empty state or a changed layout. Capture evidence
+    // instead of assuming the old product-card class still exists.
+    try {
+      await page.waitForSelector(".product-list-item", {
+        visible: true,
+        timeout: TIMEOUT,
+      });
+    } catch (error) {
+      const shopDiagnostics = await page.evaluate(() => ({
+        title: document.title,
+        url: location.href,
+        bodyText: document.body?.innerText?.slice(0, 6000) ?? "",
+        productLikeElements: [...document.querySelectorAll(
+          '[class*="product"], [class*="reward"], [data-testid], main, [role="main"]'
+        )]
+          .slice(0, 80)
+          .map((el) => ({
+            tag: el.tagName,
+            className: typeof el.className === "string" ? el.className : "",
+            testId: el.getAttribute("data-testid"),
+            text: (el.innerText || "").trim().slice(0, 180),
+          })),
+      }));
+      logger("error", `Shop product selector timed out. Shop diagnostics: ${JSON.stringify(shopDiagnostics)}`);
+      throw new Error("Shop did not expose visible product cards; see Shop diagnostics above.", { cause: error });
+    }
 
     let rewards = [];
     const PRODUCTS_SELECTOR = ".product-list-item";
