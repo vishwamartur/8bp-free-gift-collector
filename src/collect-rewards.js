@@ -4,20 +4,18 @@ import { logger } from "./logger.js";
 import { makeRewardData } from "./utils.js";
 
 /**
+ * Collect rewards that are visibly available to claim.
+ * A click is not treated as a successful claim until the shop UI changes.
  *
  * @param {string} userUniqueID
  * @returns {Promise<string[]>}
- *
  */
 export const collectRewards = async (userUniqueID) => {
   const pageUrl = "https://8ballpool.com/en/shop";
   const delay = 100;
-  const BROWSER_ARGS = [
-    "--no-sandbox",
-    "--disable-setuid-sandbox",
-    "--disable-blink-features=AutomationControlled",
-  ];
+  const BROWSER_ARGS = ["--no-sandbox", "--disable-setuid-sandbox"];
   const TIMEOUT = 30000;
+  const CLAIM_VERIFY_TIMEOUT = 10000;
 
   logger("debug", "🚀 Launching browser...");
   const browser = await puppeteer.launch({
@@ -31,17 +29,14 @@ export const collectRewards = async (userUniqueID) => {
     await page.setUserAgent(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
-    await page.setExtraHTTPHeaders({
-      "Accept-Language": "en-US,en;q=0.9",
-    });
+    await page.setExtraHTTPHeaders({ "Accept-Language": "en-US,en;q=0.9" });
 
     logger("info", `🌐 Navigating to ${pageUrl}`);
     await page.goto(pageUrl, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    logger("debug", "✅ Navigation complete, waiting for login button.");
 
-    const LOGIN_SELECTOR = 'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-    logger("debug", `⏳ Waiting for selector: ${LOGIN_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
+    const LOGIN_SELECTOR =
+      'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
 
     let loginButton;
     try {
@@ -50,7 +45,7 @@ export const collectRewards = async (userUniqueID) => {
         timeout: TIMEOUT,
       });
     } catch (error) {
-      const pageDiagnostics = await page.evaluate(() => ({
+      const diagnostics = await page.evaluate(() => ({
         title: document.title,
         url: location.href,
         buttons: [...document.querySelectorAll("button")]
@@ -59,11 +54,10 @@ export const collectRewards = async (userUniqueID) => {
           .slice(0, 40),
         bodyText: document.body?.innerText?.slice(0, 4000) ?? "",
       }));
-      logger("error", `Login selector timed out. Page diagnostics: ${JSON.stringify(pageDiagnostics)}`);
+      logger("error", `Login selector timed out: ${JSON.stringify(diagnostics)}`);
       throw error;
     }
 
-    logger("debug", "🔍 Login button found, clicking.");
     await loginButton.click();
 
     let inputHandle;
@@ -72,7 +66,7 @@ export const collectRewards = async (userUniqueID) => {
         'xpath///input[@type="text" or not(@type)]',
         { visible: true, timeout: TIMEOUT }
       );
-    } catch (error) {
+    } catch {
       inputHandle = await page.waitForSelector("input", {
         visible: true,
         timeout: TIMEOUT,
@@ -81,8 +75,8 @@ export const collectRewards = async (userUniqueID) => {
 
     await inputHandle.type(userUniqueID, { delay });
 
-    const GO_SELECTOR = 'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-    logger("debug", `⏳ Waiting for selector: ${GO_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
+    const GO_SELECTOR =
+      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
 
     const goButton = await page.waitForSelector(GO_SELECTOR, {
       visible: true,
@@ -99,10 +93,11 @@ export const collectRewards = async (userUniqueID) => {
       bodyText: document.body?.innerText?.slice(0, 6000) ?? "",
     }));
 
-    if (shopResponse.url.includes("me.miniclip.com/oauth2/authorize") && /403|forbidden|blocked/i.test(`${shopResponse.title} ${shopResponse.bodyText}`)) {
-      throw new Error(`Miniclip OAuth rejected the browser request (403). URL: ${shopResponse.url}`, {
-        cause: new Error("403 Forbidden"),
-      });
+    if (
+      shopResponse.url.includes("me.miniclip.com/oauth2/authorize") &&
+      /403|forbidden|blocked/i.test(`${shopResponse.title} ${shopResponse.bodyText}`)
+    ) {
+      throw new Error(`Miniclip OAuth rejected the browser request (403). URL: ${shopResponse.url}`);
     }
 
     try {
@@ -111,7 +106,7 @@ export const collectRewards = async (userUniqueID) => {
         timeout: TIMEOUT,
       });
     } catch (error) {
-      const shopDiagnostics = await page.evaluate(() => ({
+      const diagnostics = await page.evaluate(() => ({
         title: document.title,
         url: location.href,
         bodyText: document.body?.innerText?.slice(0, 6000) ?? "",
@@ -126,36 +121,25 @@ export const collectRewards = async (userUniqueID) => {
             text: (el.innerText || "").trim().slice(0, 180),
           })),
       }));
-      logger("error", `Shop product selector timed out. Shop diagnostics: ${JSON.stringify(shopDiagnostics)}`);
-      throw new Error("Shop did not expose visible product cards; see Shop diagnostics above.", { cause: error });
+      logger("error", `Shop selector timed out: ${JSON.stringify(diagnostics)}`);
+      throw new Error("Shop did not expose visible product cards.", { cause: error });
     }
 
     const rewards = [];
-    const PRODUCTS_SELECTOR = ".product-list-item";
-    logger("debug", `🔍 Searching for products with selector: ${PRODUCTS_SELECTOR}`);
-    const products = await page.$$(PRODUCTS_SELECTOR);
-    const N = products.length;
-
-    logger("info", `💡 ${N} products found.`);
+    const products = await page.$$(".product-list-item");
+    logger("info", `💡 ${products.length} products found.`);
 
     for (const [index, product] of products.entries()) {
-      logger("debug", `➡️ Processing product [${index + 1}/${N}]`);
-
       const priceButton = await product.$("button");
-      if (!priceButton) {
-        logger("debug", `💰 Product [${index + 1}/${N}] skipped. No button found.`);
-        continue;
-      }
+      if (!priceButton) continue;
 
       const price = (await priceButton.evaluate((el) =>
-        (el.textContent || el.innerText || "")
-          .replace(/\s+/g, " ")
-          .trim()
+        (el.textContent || el.innerText || "").replace(/\s+/g, " ").trim()
       )).toUpperCase();
 
       const imageElement = await product.$("img");
       const imageSrc = imageElement
-        ? await imageElement.evaluate((i) => i.getAttribute("src"))
+        ? await imageElement.evaluate((img) => img.getAttribute("src"))
         : "";
 
       const nameElement = await product.$("h3");
@@ -164,33 +148,87 @@ export const collectRewards = async (userUniqueID) => {
         : "Unknown reward";
 
       const quantityElement = await product.$(".amount-text");
-      let quantity = "";
+      const quantity = quantityElement
+        ? await quantityElement.evaluate((el) => el.textContent.trim())
+        : "";
 
-      if (quantityElement) {
-        quantity = await quantityElement.evaluate((el) => el.textContent.trim());
+      logger("info", `➡️ [${index + 1}/${products.length}] ${price || "(empty)"} ${name}`);
+
+      // Never click items that are already marked as claimed.
+      if (/\b(CLAIMED|COLLECTED|OWNED)\b/i.test(price)) {
+        logger("debug", `Already collected; skipping: ${name}`);
+        continue;
       }
 
-      logger("info", `🚲 [${index + 1}/${N}] ${price || "(empty)"} ${name}`);
-
-      const isFreeOrClaimed =
-        /\b(FREE|CLAIMED|CLAIM|GET IT|GET NOW)\b/i.test(price) ||
+      const isClaimable =
+        /\b(FREE|CLAIM|GET IT|GET NOW)\b/i.test(price) ||
         /^0(?:\.0+)?$/.test(price);
 
-      if (isFreeOrClaimed) {
-        logger("info", `⏳ Claiming: [${index + 1}/${N}]`);
-        await priceButton.click();
-        rewards.push(makeRewardData(imageSrc, name, quantity));
-        logger("success", `🎉 Claimed: [${index + 1}/${N}]`);
-      } else {
-        logger("debug", `💰 Product [${index + 1}/${N}] skipped. Price: ${price}`);
+      if (!isClaimable) continue;
+
+      logger("info", `⏳ Claim attempt: ${name}`);
+      await priceButton.click();
+
+      // Wait for an observable state change. Do not call a click a claim.
+      let verification = null;
+      try {
+        const handle = await page.waitForFunction(
+          (card, previousText) => {
+            if (!card.isConnected) return "reward-card-removed";
+
+            const button = card.querySelector("button");
+            if (!button) return "claim-button-removed";
+
+            const currentText = (button.textContent || button.innerText || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .toUpperCase();
+
+            if (button.disabled || button.getAttribute("aria-disabled") === "true") {
+              return "claim-button-disabled";
+            }
+            if (/\b(CLAIMED|COLLECTED|OWNED)\b/.test(currentText)) {
+              return "claimed-label";
+            }
+            if (currentText !== previousText) {
+              return `button-changed:${currentText}`;
+            }
+
+            const notices = [...document.querySelectorAll(
+              '[role="alert"], [aria-live="polite"], [aria-live="assertive"]'
+            )].map((el) => (el.innerText || "").trim()).join(" ");
+            if (/\b(claimed|collected|received|success)\b/i.test(notices)) {
+              return `confirmation:${notices.slice(0, 160)}`;
+            }
+            return false;
+          },
+          { timeout: CLAIM_VERIFY_TIMEOUT },
+          product,
+          price
+        );
+        verification = await handle.jsonValue();
+        await handle.dispose();
+      } catch {
+        logger("warn", `⚠️ Click sent but claim NOT verified: ${name}`);
       }
+
+      if (verification) {
+        rewards.push(makeRewardData(imageSrc, name, quantity));
+        logger("success", `🎉 Verified claim: ${name} (${verification})`);
+      } else {
+        logger("warn", `No visible confirmation for ${name}; it will not be recorded as collected.`);
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 800));
     }
 
     if (rewards.length === 0) {
-      logger("warn", "⚠️ No free rewards found.");
-      throw new Error("No rewards found");
+      throw new Error(
+        "No rewards were verified as collected. Check the shop UI and workflow logs; clicks alone are not counted."
+      );
     }
 
+    logger("success", `Verified ${rewards.length} reward(s).`);
     return rewards;
   } finally {
     await browser.close();
