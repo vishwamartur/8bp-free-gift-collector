@@ -1,4 +1,4 @@
-name: Collect free Gifts
+name: Monitor 8 Ball Pool rewards
 
 on:
   # GitHub cron uses UTC: 14:00 UTC = 7:30 PM Asia/Kolkata.
@@ -10,32 +10,33 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-gift-collector
+  group: daily-gift-monitor
   cancel-in-progress: false
 
 jobs:
-  get-gifts:
+  monitor-rewards:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
-          node-version: 24
-          cache: "npm"
+          node-version: 22
+          cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Claim gifts and update README
+      - name: Inspect official shop (read-only)
+        env:
+          8BP_UNIQUE_ID: ${{ secrets.EIGHT_BALL_POOL_UNIQUE_ID }}
         run: npm run start
-      - name: Commit and push
+      - name: Commit reward status
         if: success()
         env:
           TZ: Asia/Kolkata
         run: |
-          git config --global user.email "64204611+vishwamartur@users.noreply.github.com"
-          git config --global user.name "GitHub Actions"
-          git add README.md archive/
-          DATE=$(date +'%m.%d')
-          git diff --cached --quiet || (git commit -m "$DATE Rewards" && git push)
+          git config user.email "64204611+vishwamartur@users.noreply.github.com"
+          git config user.name "GitHub Actions"
+          git add REWARD_STATUS.md
+          git diff --cached --quiet || (git commit -m "Update reward availability" && git push)
