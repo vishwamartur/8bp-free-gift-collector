@@ -12,8 +12,12 @@ import { makeRewardData } from "./utils.js";
 export const collectRewards = async (userUniqueID) => {
   const pageUrl = "https://8ballpool.com/en/shop";
   const delay = 100;
-  const BROWSER_ARGS = ["--no-sandbox", "--disable-setuid-sandbox"];
-  const TIMEOUT = 15000;
+  const BROWSER_ARGS = [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-blink-features=AutomationControlled",
+  ];
+  const TIMEOUT = 30000;
 
   logger("debug", "🚀 Launching browser...");
   const browser = await puppeteer.launch({
@@ -25,15 +29,18 @@ export const collectRewards = async (userUniqueID) => {
   try {
     const page = await browser.newPage();
     await page.setUserAgent(
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/102.0.0.0 Safari/537.36"
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
+    await page.setExtraHTTPHeaders({
+      "Accept-Language": "en-US,en;q=0.9",
+    });
 
     logger("info", `🌐 Navigating to ${pageUrl}`);
-    await page.goto(pageUrl, { waitUntil: "networkidle2", timeout: TIMEOUT });
+    await page.goto(pageUrl, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     logger("debug", `✅ Navigation complete, waiting for login button.`);
 
-    // Avoid brittle absolute DOM paths. Match a visible button by its text.
-    const LOGIN_SELECTOR = 'xpath///button[contains(normalize-space(.), "Login")]';
+    const LOGIN_SELECTOR = 'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in")]';
     logger("debug", `⏳ Waiting for selector: ${LOGIN_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
 
     let loginButton;
@@ -59,7 +66,6 @@ export const collectRewards = async (userUniqueID) => {
     logger("debug", "🔍 Login button found, clicking.");
     await loginButton.click();
 
-    // The form may contain a unique ID or field label; fall back to the first visible text input.
     let inputHandle;
     try {
       inputHandle = await page.waitForSelector(
@@ -75,7 +81,7 @@ export const collectRewards = async (userUniqueID) => {
 
     await inputHandle.type(userUniqueID, { delay });
 
-    const GO_SELECTOR = 'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue")]';
+    const GO_SELECTOR = 'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in")]';
     logger("debug", `⏳ Waiting for selector: ${GO_SELECTOR} (Timeout: ${TIMEOUT}ms)`);
 
     const goButton = await page.waitForSelector(GO_SELECTOR, {
@@ -83,10 +89,22 @@ export const collectRewards = async (userUniqueID) => {
       timeout: TIMEOUT,
     });
     await goButton.click();
-    logger("success", "✅ User logged in.");
+    logger("success", "✅ User submitted.");
 
-    // The shop may render an empty state or a changed layout. Capture evidence
-    // instead of assuming the old product-card class still exists.
+    await page.waitForNetworkIdle({ idleTime: 1000, timeout: TIMEOUT }).catch(() => {});
+
+    const shopResponse = await page.evaluate(() => ({
+      title: document.title,
+      url: location.href,
+      bodyText: document.body?.innerText?.slice(0, 6000) ?? "",
+    }));
+
+    if (shopResponse.url.includes("me.miniclip.com/oauth2/authorize") && /403|forbidden|blocked/i.test(`${shopResponse.title} ${shopResponse.bodyText}`)) {
+      throw new Error(`Miniclip OAuth rejected the browser request (403). URL: ${shopResponse.url}`, {
+        cause: new Error("403 Forbidden"),
+      });
+    }
+
     try {
       await page.waitForSelector(".product-list-item", {
         visible: true,
