@@ -27,7 +27,7 @@ jobs:
           cache: "npm"
       - name: Install dependencies
         run: npm ci
-      - name: Claim gifts and update REWARDS.md
+      - name: Claim gifts and update README
         run: npm run start
       - name: Commit and push
         if: success()
@@ -36,6 +36,6 @@ jobs:
         run: |
           git config --global user.email "64204611+vishwamartur@users.noreply.github.com"
           git config --global user.name "GitHub Actions"
-          git add REWARDS.md
+          git add README.md archive/
           DATE=$(date +'%m.%d')
           git diff --cached --quiet || (git commit -m "$DATE Rewards" && git push)
