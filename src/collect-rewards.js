@@ -209,7 +209,15 @@ export const collectRewards = async (userUniqueID) => {
         verification = await handle.jsonValue();
         await handle.dispose();
       } catch {
-        logger("warn", `⚠️ Click sent but claim NOT verified: ${name}`);
+        const claimDiagnostics = await product.evaluate((card) => ({
+          cardText: (card.innerText || "").trim().slice(0, 400),
+          buttonText: (card.querySelector("button")?.innerText || "").trim(),
+          buttonDisabled: Boolean(card.querySelector("button")?.disabled),
+          alerts: [...document.querySelectorAll(
+            '[role="alert"], [aria-live="polite"], [aria-live="assertive"]'
+          )].map((el) => (el.innerText || "").trim()).filter(Boolean).slice(0, 5),
+        })).catch(() => ({ cardUnavailable: true }));
+        logger("warn", `⚠️ Click sent but claim NOT verified: ${name}. UI: ${JSON.stringify(claimDiagnostics)}`);
       }
 
       if (verification) {
