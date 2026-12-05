@@ -1,65 +1,27 @@
-# Setup your script
+# Setup
 
+## 1. Add your Unique ID as a repository secret
 
-1. Fork the repository by clicking [here](https://github.com/aditeyaS/8bp-free-gift-collector/fork) or through the fork button.
+1. Open this repository on GitHub.
+2. Go to **Settings → Secrets and variables → Actions**.
+3. Select **New repository secret**.
+4. Set the name to `EIGHT_BALL_POOL_UNIQUE_ID`.
+5. Set the value to your numeric 8 Ball Pool Unique ID and save.
 
-</br>
+Do not commit your Unique ID to a source file. The old `src/username.txt` file is now intentionally blank.
 
-2. A new repo will be created at `https://github.com/<username>/8bp-free-gift-collector`
+## 2. Run the monitor
 
-</br>
+1. Open the **Actions** tab.
+2. Select **Monitor 8 Ball Pool rewards**.
+3. Select **Run workflow**.
 
-3. Clone the forked repo.
-```bash
-git clone https://github.com/<username>/8bp-free-gift-collector
-```
+The scheduled run is configured for 7:30 PM Asia/Kolkata daily.
 
-</br>
+## 3. Read the report
 
-4. Go inside the directory
-```bash
-cd 8bp-free-gift-collector
-```
+The workflow updates [REWARD_STATUS.md](REWARD_STATUS.md) with reward names and the status shown by the official shop.
 
-</br>
+## Scope and limitations
 
-5. Install the dependencies
-```bash
-npm i
-```
-
-</br>
-
-6. Setup script
-```bash
-npm run setup
-```
-> [!IMPORTANT]  
-> You will be asked to enter your user id. Please enter it without spaces/dashes etc.
-
-</br>
-
-7. (Optional) Update script run time
-  - goto [collect-gift.yml](.github/workflows/collect-gift.yml) - `.github/workflows/collect-gift.yml`
-  - update the cron time
-
-</br>
-
-8. Add and commit the changes
-```bash
-git add .
-git commit -m "setup complete"
-```
-
-</br>
-
-9. Push your changes
-```bash
-git push
-```
-
-</br>
-
-> 🎉 Congratulations!
-
-If you face any problems, please raise an [issue](https://github.com/aditeyaS/8bp-free-gift-collector/issues/new)
+This project uses the official shop's visible Unique ID entry flow. It does not request a password, click reward claim controls, automate a third-party claim service, or call undocumented endpoints. A reward marked **available** has not been claimed by this monitor.
