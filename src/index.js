@@ -10,4 +10,4 @@ if (!userUniqueID) {
 
 const rewards = await collectRewards(userUniqueID);
 await updateStatus(rewards);
-logger("success", "Daily Reward claim attempt and reward status report completed. Check REWARD_STATUS.md for confirmed status.");
+logger("success", "Read-only reward availability report updated. Claiming requires an authenticated shop session.");
