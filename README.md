@@ -1,12 +1,11 @@
-# 8 Ball Pool Daily Reward Claim Monitor
+# 8 Ball Pool Reward Monitor
 
-Automates a narrowly scoped attempt to claim the visible, free **Daily Reward** on the official [8 Ball Pool shop](https://8ballpool.com/en/shop).
+A read-only daily reward availability monitor for the official [8 Ball Pool shop](https://8ballpool.com/en/shop).
 
-- Uses the player's numeric Unique ID through the shop's visible entry flow.
+- Uses the player's numeric Unique ID through the visible shop flow.
 - Does not request or store a game password.
-- Clicks only the exact visible **Claim** button inside a card titled **Daily Reward**.
-- Does not click paid offers, other reward cards, or call private/undocumented endpoints.
-- Treats a claim as successful only when the shop shows **"Successful claim."** and the card button changes to **"Claimed"**.
+- Does not click Claim, automate authenticated actions, or call private/undocumented endpoints.
+- Records reward states visible in the shop.
 - Runs daily at 7:30 PM India time through GitHub Actions.
 
 ## Setup
@@ -14,10 +13,10 @@ Automates a narrowly scoped attempt to claim the visible, free **Daily Reward** 
 1. Open **Settings → Secrets and variables → Actions**.
 2. Create a repository secret named `EIGHT_BALL_POOL_UNIQUE_ID`.
 3. Set its value to your numeric 8 Ball Pool Unique ID.
-4. Open **Actions → Claim and monitor 8 Ball Pool Daily Reward → Run workflow** to test it.
+4. Open **Actions → Monitor 8 Ball Pool rewards → Run workflow** to test it.
 
 See [SETUP.md](SETUP.md) for details.
 
 Latest report: [REWARD_STATUS.md](REWARD_STATUS.md).
 
-**Important:** This is visible browser automation, not a Miniclip-approved integration. Miniclip may restrict third-party automation; use it only if permitted by their rules. The workflow cannot guarantee a claim if the shop changes, the reward is unavailable, or the UI requires additional verification.
+**Important:** The latest claim attempt showed the shop's "Please login to continue with the purchase" prompt. An ID-only automated claim is therefore not working in this flow. This repository currently monitors availability only; it does not claim rewards.
