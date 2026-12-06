@@ -36,25 +36,27 @@ export const collectRewards = async (userUniqueID) => {
       { timeout: 30000 }
     );
 
-    const idInput = await page.evaluateHandle(() =>
+    const idHandle = await page.evaluateHandle(() =>
       [...document.querySelectorAll("input")].find((el) =>
         el.offsetParent !== null &&
         (el.placeholder || "").includes("1234567890")
-      )
+      ) || null
     );
+    const idInput = idHandle.asElement();
     if (!idInput) throw new Error("BlackBird's visible Unique ID field was not found.");
 
     await idInput.click();
     await idInput.type(userUniqueID, { delay: 25 });
 
-    const claimButton = await page.evaluateHandle(() =>
+    const buttonHandle = await page.evaluateHandle(() =>
       [...document.querySelectorAll("button, input[type=submit]")].find((el) => {
         if (el.offsetParent === null) return false;
         const label = (el.innerText || el.value || el.textContent || "")
           .replace(/\\s+/g, " ").trim().toLowerCase();
         return label.includes("claim rewards");
-      })
+      }) || null
     );
+    const claimButton = buttonHandle.asElement();
     if (!claimButton) throw new Error("BlackBird's visible Claim Rewards button was not found.");
 
     logger("info", "Submitting the Unique ID once through BlackBird's visible form.");
