@@ -2,14 +2,12 @@ import puppeteer from "puppeteer";
 import { logger } from "./logger.js";
 
 /**
- * Claim only the visible, free Daily Reward through the official shop UI.
- * No private endpoints, API replay, payment actions, or account credentials are used.
- * @param {string} userUniqueID
- * @returns {Promise<Array<{name:string,status:string,quantity:string}>>}
+ * Read-only monitor for the official 8 Ball Pool shop.
+ * It never clicks Claim or attempts to bypass the shop's login requirement.
  */
 export const collectRewards = async (userUniqueID) => {
   if (!/^\d{6,15}$/.test(userUniqueID)) {
-    throw new Error("8BP_UNIQUE_ID must contain 6–15 digits.");
+    throw new Error("EIGHT_BALL_POOL_UNIQUE_ID must contain 6–15 digits.");
   }
 
   const browser = await puppeteer.launch({
@@ -31,88 +29,29 @@ export const collectRewards = async (userUniqueID) => {
       timeout: 30000,
     });
 
-    const loginSelector =
+    const entrySelector =
       'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-    const entryButton = await page.waitForSelector(loginSelector, { visible: true });
-    await entryButton.click();
+    const entry = await page.waitForSelector(entrySelector, { visible: true });
+    await entry.click();
 
-    let idInput;
-    try {
-      idInput = await page.waitForSelector('input[type="text"], input:not([type])', {
-        visible: true,
-      });
-    } catch {
-      throw new Error("The official shop did not show its Unique ID field.");
-    }
-    await idInput.type(userUniqueID, { delay: 35 });
+    const idInput = await page.waitForSelector('input[type="text"], input:not([type])', {
+      visible: true,
+    });
+    await idInput.type(userUniqueID, { delay: 25 });
 
-    const continueSelector =
-      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Confirm") or contains(normalize-space(.), "Start")]';
-    const continueButton = await page.waitForSelector(continueSelector, { visible: true });
-    await continueButton.click();
+    const goSelector =
+      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue")]';
+    const go = await page.waitForSelector(goSelector, { visible: true });
+    await go.click();
 
     await page.waitForNetworkIdle({ idleTime: 800, timeout: 20000 }).catch(() => {});
     await page.waitForSelector(".product-list-item", { visible: true, timeout: 30000 });
 
-    // Restrict the action to the Daily Reward card and its exact visible "Claim" button.
-    const cards = await page.$$(".product-list-item");
-    let dailyRewardClaimed = false;
-    for (const card of cards) {
-      const name = await card.$eval("h3", (el) => el.textContent?.trim() || "").catch(() => "");
-      if (!/^Daily Reward\b/i.test(name)) continue;
-
-      const button = await card.$("button");
-      if (!button) continue;
-      const buttonText = await button.evaluate((el) => (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim());
-      if (buttonText !== "Claim") {
-        logger("info", `Daily Reward not claimable (button: "${buttonText || "not found"}").`);
-        break;
-      }
-
-      logger("info", "Daily Reward is available; clicking its visible Claim button.");
-      await button.click();
-
-      // Confirm success by either a recognized success state or the card becoming claimed.
-      // A toast can be absent or its text can differ, so the card state is the primary signal.
-      try {
-        await page.waitForFunction(
-          (targetCard) => {
-            const claimButton = targetCard.querySelector("button");
-            const text = (claimButton?.innerText || claimButton?.textContent || "")
-              .replace(/\s+/g, " ")
-              .trim();
-            const cardText = (targetCard.innerText || "")
-              .replace(/\s+/g, " ")
-              .trim();
-            const toastText = document.body.innerText || "";
-
-            const claimedButton = /^Claimed$/i.test(text);
-            const successToast = /Successful claim\.?/i.test(toastText);
-            const claimedCard = /\b(Claimed|Collected)\b/i.test(cardText);
-
-            return claimedButton || (successToast && claimedCard);
-          },
-          { timeout: 30000 },
-          card
-        );
-        dailyRewardClaimed = true;
-        logger("success", "Daily Reward confirmed by the updated card or success toast.");
-      } catch (error) {
-        const diagnostic = await page.evaluate((targetCard) => ({
-          bodyText: (document.body.innerText || "").replace(/\s+/g, " ").trim().slice(-1500),
-          cardText: (targetCard?.innerText || "").replace(/\s+/g, " ").trim().slice(-1500),
-        }), card);
-
-        logger("error", `Claim confirmation timed out. Page: ${diagnostic.bodyText.slice(-500)} Card: ${diagnostic.cardText.slice(-500)}`);
-        throw error;
-      }
-      break;
-    }
-
-    const rewards = await page.$$eval(".product-list-item", (items) =>
-      items.map((card) => {
+    const rewards = await page.$$eval(".product-list-item", (cards) =>
+      cards.map((card) => {
         const button = card.querySelector("button");
-        const buttonText = (button?.innerText || button?.textContent || "").replace(/\s+/g, " ").trim();
+        const buttonText = (button?.innerText || button?.textContent || "")
+          .replace(/\s+/g, " ").trim();
         const cardText = (card.innerText || "").replace(/\s+/g, " ").trim();
         const name = card.querySelector("h3")?.textContent?.trim() || "Unknown reward";
         const quantity = card.querySelector(".amount-text")?.textContent?.trim() || "";
@@ -120,8 +59,8 @@ export const collectRewards = async (userUniqueID) => {
 
         if (/\b(claimed|collected|owned)\b/i.test(buttonText + " " + cardText)) {
           status = "claimed";
-        } else if (/^Claim$/i.test(buttonText)) {
-          status = "available";
+        } else if (/^claim$/i.test(buttonText)) {
+          status = "available_manual_claim";
         } else if (button?.disabled || button?.getAttribute("aria-disabled") === "true") {
           status = "unavailable";
         }
@@ -129,8 +68,15 @@ export const collectRewards = async (userUniqueID) => {
       })
     );
 
-    if (!rewards.length) throw new Error("The official shop loaded but no reward cards were found.");
-    logger("success", `Read ${rewards.length} reward cards. Daily Reward claim confirmed: ${dailyRewardClaimed}.`);
+    if (!rewards.length) {
+      throw new Error("The shop loaded but no reward cards were found.");
+    }
+
+    const bodyText = await page.evaluate(() => document.body.innerText || "");
+    if (/Please login to continue with the purchase/i.test(bodyText)) {
+      logger("warn", "The shop requires an authenticated session to complete a claim. No claim was attempted.");
+    }
+    logger("success", `Read ${rewards.length} reward cards. This run was read-only.`);
     return rewards;
   } finally {
     await browser.close();
