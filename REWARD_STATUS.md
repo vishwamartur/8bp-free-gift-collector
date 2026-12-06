@@ -1,6 +1,6 @@
 # 8 Ball Pool reward status
 
-Last checked: **Sunday, 6 December 2026 at 12:32 am (Asia/Kolkata)**
+Last checked: **Sunday, 6 December 2026 at 11:20 pm (Asia/Kolkata)**
 
 > Read-only report from the official shop UI. “Available” means the shop displayed a claim option; it does not mean the reward was claimed.
 
@@ -18,13 +18,13 @@ Last checked: **Sunday, 6 December 2026 at 12:32 am (Asia/Kolkata)**
 | Malice Carol Cue Bundle | unknown |  |
 | Jolly Grudge Cue Bundle | unknown |  |
 | Chimney Thief Cue Bundle | unknown |  |
-| Platinum Deal - 12/5 | unknown | x5 |
-| Gold Deal - 12/5 | unknown | x8 |
-| Daily Reward - 12/5 | available | x1 |
-| Cheer Fest - 12/5 | available | x1 |
+| Platinum Deal - 12/6 | unknown | x2 |
+| Gold Deal - 12/6 | unknown | x1 |
+| Daily Reward - 12/6 | available | x1 |
+| Cheer Fest - 12/6 | available | x1 |
 | Elite Pool Pass | unknown |  |
 | Premium Pool Pass | unknown |  |
-| Strike Zone Cue Piece | available | x1 |
+| Trickster Cue Piece | available | x1 |
 | Oni Cue Bundle | unknown |  |
 | Spellbinder Cue Bundle | unknown |  |
 | Harvester Cue Bundle | unknown |  |
