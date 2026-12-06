@@ -1,6 +1,11 @@
 name: Claim 8 Ball Pool rewards
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - '.github/workflows/collect-gift.yml'
   # GitHub cron uses UTC: 14:00 UTC = 7:30 PM Asia/Kolkata.
   schedule:
     - cron: "0 14 * * *"
