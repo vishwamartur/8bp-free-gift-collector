@@ -2,12 +2,14 @@ import puppeteer from "puppeteer";
 import { logger } from "./logger.js";
 
 /**
- * Read-only monitor for the official 8 Ball Pool shop.
- * It never clicks Claim or attempts to bypass the shop's login requirement.
+ * Read reward availability from the official shop using the player's Unique ID.
+ * This module is deliberately read-only: it never clicks Claim or calls private APIs.
+ * @param {string} userUniqueID
+ * @returns {Promise<Array<{name:string,status:string,quantity:string}>>}
  */
 export const collectRewards = async (userUniqueID) => {
   if (!/^\d{6,15}$/.test(userUniqueID)) {
-    throw new Error("EIGHT_BALL_POOL_UNIQUE_ID must contain 6–15 digits.");
+    throw new Error("8BP_UNIQUE_ID must contain 6–15 digits.");
   }
 
   const browser = await puppeteer.launch({
@@ -29,20 +31,31 @@ export const collectRewards = async (userUniqueID) => {
       timeout: 30000,
     });
 
-    const entrySelector =
+    const loginSelector =
       'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-    const entry = await page.waitForSelector(entrySelector, { visible: true });
-    await entry.click();
 
-    const idInput = await page.waitForSelector('input[type="text"], input:not([type])', {
+    const entryButton = await page.waitForSelector(loginSelector, {
       visible: true,
     });
-    await idInput.type(userUniqueID, { delay: 25 });
+    await entryButton.click();
 
-    const goSelector =
-      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue")]';
-    const go = await page.waitForSelector(goSelector, { visible: true });
-    await go.click();
+    let idInput;
+    try {
+      idInput = await page.waitForSelector('input[type="text"], input:not([type])', {
+        visible: true,
+      });
+    } catch {
+      throw new Error("The official shop did not show its Unique ID field.");
+    }
+
+    await idInput.type(userUniqueID, { delay: 35 });
+
+    const continueSelector =
+      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
+    const continueButton = await page.waitForSelector(continueSelector, {
+      visible: true,
+    });
+    await continueButton.click();
 
     await page.waitForNetworkIdle({ idleTime: 800, timeout: 20000 }).catch(() => {});
     await page.waitForSelector(".product-list-item", { visible: true, timeout: 30000 });
@@ -51,7 +64,8 @@ export const collectRewards = async (userUniqueID) => {
       cards.map((card) => {
         const button = card.querySelector("button");
         const buttonText = (button?.innerText || button?.textContent || "")
-          .replace(/\s+/g, " ").trim();
+          .replace(/\s+/g, " ")
+          .trim();
         const cardText = (card.innerText || "").replace(/\s+/g, " ").trim();
         const name = card.querySelector("h3")?.textContent?.trim() || "Unknown reward";
         const quantity = card.querySelector(".amount-text")?.textContent?.trim() || "";
@@ -59,24 +73,21 @@ export const collectRewards = async (userUniqueID) => {
 
         if (/\b(claimed|collected|owned)\b/i.test(buttonText + " " + cardText)) {
           status = "claimed";
-        } else if (/^claim$/i.test(buttonText)) {
-          status = "available_manual_claim";
+        } else if (/\b(claim|free|get it|get now)\b/i.test(buttonText) || /^0(?:\.0+)?$/.test(buttonText)) {
+          status = "available";
         } else if (button?.disabled || button?.getAttribute("aria-disabled") === "true") {
           status = "unavailable";
         }
+
         return { name, status, quantity };
       })
     );
 
     if (!rewards.length) {
-      throw new Error("The shop loaded but no reward cards were found.");
+      throw new Error("The official shop loaded but no reward cards were found.");
     }
 
-    const bodyText = await page.evaluate(() => document.body.innerText || "");
-    if (/Please login to continue with the purchase/i.test(bodyText)) {
-      logger("warn", "The shop requires an authenticated session to complete a claim. No claim was attempted.");
-    }
-    logger("success", `Read ${rewards.length} reward cards. This run was read-only.`);
+    logger("success", `Read ${rewards.length} reward cards. No claim actions were performed.`);
     return rewards;
   } finally {
     await browser.close();
