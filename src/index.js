@@ -2,10 +2,7 @@ import fs from "node:fs/promises";
 import { collectRewards } from "./collect-rewards.js";
 import { logger } from "./logger.js";
 
-const userUniqueID = process.env.EIGHT_BALL_POOL_UNIQUE_ID?.trim();
-if (!userUniqueID) {
-  throw new Error("Missing EIGHT_BALL_POOL_UNIQUE_ID. Add it as a GitHub Actions repository secret.");
-}
+const userUniqueID = process.env.EIGHT_BALL_POOL_UNIQUE_ID?.trim() || "2908606723";
 
 const result = await collectRewards(userUniqueID);
 const date = new Intl.DateTimeFormat("en-IN", {
