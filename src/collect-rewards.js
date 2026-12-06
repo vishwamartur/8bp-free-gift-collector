@@ -6,7 +6,7 @@ import { logger } from "./logger.js";
  * This intentionally uses the page UI only: no private API calls, login, or password.
  */
 export const collectRewards = async (userUniqueID) => {
-  if (!/^\\d{6,15}$/.test(userUniqueID)) {
+  if (!/^\d{6,15}$/.test(userUniqueID)) {
     throw new Error("EIGHT_BALL_POOL_UNIQUE_ID must contain 6–15 digits.");
   }
 
@@ -52,7 +52,7 @@ export const collectRewards = async (userUniqueID) => {
       [...document.querySelectorAll("button, input[type=submit]")].find((el) => {
         if (el.offsetParent === null) return false;
         const label = (el.innerText || el.value || el.textContent || "")
-          .replace(/\\s+/g, " ").trim().toLowerCase();
+          .replace(/\s+/g, " ").trim().toLowerCase();
         return label.includes("claim rewards");
       }) || null
     );
@@ -68,7 +68,7 @@ export const collectRewards = async (userUniqueID) => {
     }, { timeout: 60000 }).catch(() => null);
 
     const result = await page.evaluate(() => {
-      const text = (document.body?.innerText || "").replace(/\\s+/g, " ").trim();
+      const text = (document.body?.innerText || "").replace(/\s+/g, " ").trim();
       const lower = text.toLowerCase();
       if (/successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered/.test(lower)) {
         return { status: "success", message: "BlackBird displayed a reward-claim success message." };
