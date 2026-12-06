@@ -72,22 +72,44 @@ export const collectRewards = async (userUniqueID) => {
       logger("info", "Daily Reward is available; clicking its visible Claim button.");
       await button.click();
 
-      // Require both the exact success toast and the card's Claimed state.
-      await page.waitForFunction(
-        () => (document.body.innerText || "").includes("Successful claim."),
-        { timeout: 15000 }
-      );
-      await page.waitForFunction(
-        (targetCard) => {
-          const claimButton = targetCard.querySelector("button");
-          const text = (claimButton?.innerText || claimButton?.textContent || "").trim();
-          return /^Claimed$/i.test(text);
-        },
-        { timeout: 15000 },
-        card
-      );
-      dailyRewardClaimed = true;
-      logger("success", 'Daily Reward confirmed: "Successful claim." and button changed to "Claimed".');
+      // Confirm success by either a recognized success state or the card becoming claimed.
+      // A toast can be absent or its text can differ, so the card state is the primary signal.
+      try {
+        await page.waitForFunction(
+          (targetCard) => {
+            const claimButton = targetCard.querySelector("button");
+            const text = (claimButton?.innerText || claimButton?.textContent || "")
+              .replace(/\s+/g, " ")
+              .trim();
+            const cardText = (targetCard.innerText || "")
+              .replace(/\s+/g, " ")
+              .trim();
+            const toastText = document.body.innerText || "";
+
+            const claimedButton = /^Claimed$/i.test(text);
+            const successToast = /Successful claim\.?/i.test(toastText);
+            const claimedCard = /\b(Claimed|Collected)\b/i.test(cardText);
+
+            return claimedButton || (successToast && claimedCard);
+          },
+          { timeout: 30000 },
+          card
+        );
+        dailyRewardClaimed = true;
+        logger("success", 'Daily Reward confirmed by the updated card or success toast.');
+      } catch (error) {
+        const diagnostic = await page.evaluate(() => ({
+          bodyText: (document.body.innerText || "").replace(/\s+/g, " ").trim().slice(-1500),
+          cardText: cardTextForDiagnostic(),
+        }));
+
+        function cardTextForDiagnostic() {
+          return "";
+        }
+
+        logger("error", `Claim confirmation timed out. Page: ${diagnostic.bodyText.slice(-500)}`);
+        throw error;
+      }
       break;
     }
 
