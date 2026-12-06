@@ -1,4 +1,4 @@
-name: Monitor 8 Ball Pool rewards
+name: Claim 8 Ball Pool rewards
 
 on:
   # GitHub cron uses UTC: 14:00 UTC = 7:30 PM Asia/Kolkata.
@@ -10,13 +10,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-gift-monitor
+  group: daily-gift-claim
   cancel-in-progress: false
 
 jobs:
-  monitor-rewards:
+  claim-rewards:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -27,16 +27,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Inspect official shop (read-only)
+      - name: Submit Unique ID through BlackBird's visible claim form
         env:
           EIGHT_BALL_POOL_UNIQUE_ID: ${{ secrets.EIGHT_BALL_POOL_UNIQUE_ID }}
         run: npm run start
-      - name: Commit reward status
-        if: success()
+      - name: Commit claim result
+        if: always()
         env:
           TZ: Asia/Kolkata
         run: |
           git config user.email "64204611+vishwamartur@users.noreply.github.com"
           git config user.name "GitHub Actions"
-          git add REWARD_STATUS.md
-          git diff --cached --quiet || (git commit -m "Update reward availability" && git push)
+          git add CLAIM_STATUS.md
+          git diff --cached --quiet || (git commit -m "Update reward claim status" && git push)
