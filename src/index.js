@@ -10,4 +10,4 @@ if (!userUniqueID) {
 
 const rewards = await collectRewards(userUniqueID);
 await updateStatus(rewards);
-logger("success", "Reward availability report updated. No rewards were automatically claimed.");
+logger("success", "Daily Reward claim attempt and reward status report completed. Check REWARD_STATUS.md for confirmed status.");
