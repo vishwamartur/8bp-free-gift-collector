@@ -2,14 +2,12 @@ import puppeteer from "puppeteer";
 import { logger } from "./logger.js";
 
 /**
- * Read reward availability from the official shop using the player's Unique ID.
- * This module is deliberately read-only: it never clicks Claim or calls private APIs.
- * @param {string} userUniqueID
- * @returns {Promise<Array<{name:string,status:string,quantity:string}>>}
+ * Submit the player's ID through BlackBird's publicly visible reward form.
+ * This intentionally uses the page UI only: no private API calls, login, or password.
  */
 export const collectRewards = async (userUniqueID) => {
-  if (!/^\d{6,15}$/.test(userUniqueID)) {
-    throw new Error("8BP_UNIQUE_ID must contain 6–15 digits.");
+  if (!/^\\d{6,15}$/.test(userUniqueID)) {
+    throw new Error("EIGHT_BALL_POOL_UNIQUE_ID must contain 6–15 digits.");
   }
 
   const browser = await puppeteer.launch({
@@ -25,70 +23,68 @@ export const collectRewards = async (userUniqueID) => {
     );
     await page.setExtraHTTPHeaders({ "Accept-Language": "en-US,en;q=0.9" });
 
-    logger("info", "Opening the official 8 Ball Pool shop.");
-    await page.goto("https://8ballpool.com/en/shop", {
-      waitUntil: "domcontentloaded",
-      timeout: 30000,
-    });
-
-    const loginSelector =
-      'xpath///button[contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-
-    const entryButton = await page.waitForSelector(loginSelector, {
-      visible: true,
-    });
-    await entryButton.click();
-
-    let idInput;
-    try {
-      idInput = await page.waitForSelector('input[type="text"], input:not([type])', {
-        visible: true,
-      });
-    } catch {
-      throw new Error("The official shop did not show its Unique ID field.");
-    }
-
-    await idInput.type(userUniqueID, { delay: 35 });
-
-    const continueSelector =
-      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
-    const continueButton = await page.waitForSelector(continueSelector, {
-      visible: true,
-    });
-    await continueButton.click();
-
-    await page.waitForNetworkIdle({ idleTime: 800, timeout: 20000 }).catch(() => {});
-    await page.waitForSelector(".product-list-item", { visible: true, timeout: 30000 });
-
-    const rewards = await page.$$eval(".product-list-item", (cards) =>
-      cards.map((card) => {
-        const button = card.querySelector("button");
-        const buttonText = (button?.innerText || button?.textContent || "")
-          .replace(/\s+/g, " ")
-          .trim();
-        const cardText = (card.innerText || "").replace(/\s+/g, " ").trim();
-        const name = card.querySelector("h3")?.textContent?.trim() || "Unknown reward";
-        const quantity = card.querySelector(".amount-text")?.textContent?.trim() || "";
-        let status = "unknown";
-
-        if (/\b(claimed|collected|owned)\b/i.test(buttonText + " " + cardText)) {
-          status = "claimed";
-        } else if (/\b(claim|free|get it|get now)\b/i.test(buttonText) || /^0(?:\.0+)?$/.test(buttonText)) {
-          status = "available";
-        } else if (button?.disabled || button?.getAttribute("aria-disabled") === "true") {
-          status = "unavailable";
-        }
-
-        return { name, status, quantity };
-      })
+    logger("info", "Opening BlackBird's public ID-only reward claim page.");
+    await page.goto(
+      "https://www.bbirdg.com/blogs/8-ball-pool-rewards/claim-free-daily-rewards",
+      { waitUntil: "domcontentloaded", timeout: 45000 }
+    );
+    await page.waitForFunction(
+      () => [...document.querySelectorAll("input")].some((el) =>
+        el.offsetParent !== null &&
+        (el.placeholder || "").includes("1234567890")
+      ),
+      { timeout: 30000 }
     );
 
-    if (!rewards.length) {
-      throw new Error("The official shop loaded but no reward cards were found.");
-    }
+    const idInput = await page.evaluateHandle(() =>
+      [...document.querySelectorAll("input")].find((el) =>
+        el.offsetParent !== null &&
+        (el.placeholder || "").includes("1234567890")
+      )
+    );
+    if (!idInput) throw new Error("BlackBird's visible Unique ID field was not found.");
 
-    logger("success", `Read ${rewards.length} reward cards. No claim actions were performed.`);
-    return rewards;
+    await idInput.click();
+    await idInput.type(userUniqueID, { delay: 25 });
+
+    const claimButton = await page.evaluateHandle(() =>
+      [...document.querySelectorAll("button, input[type=submit]")].find((el) => {
+        if (el.offsetParent === null) return false;
+        const label = (el.innerText || el.value || el.textContent || "")
+          .replace(/\\s+/g, " ").trim().toLowerCase();
+        return label.includes("claim rewards");
+      })
+    );
+    if (!claimButton) throw new Error("BlackBird's visible Claim Rewards button was not found.");
+
+    logger("info", "Submitting the Unique ID once through BlackBird's visible form.");
+    await claimButton.click();
+
+    await page.waitForFunction(() => {
+      const text = (document.body?.innerText || "").toLowerCase();
+      return /successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered|already claimed|invalid unique id|invalid player id|unable to claim|claim failed|something went wrong/.test(text);
+    }, { timeout: 60000 }).catch(() => null);
+
+    const result = await page.evaluate(() => {
+      const text = (document.body?.innerText || "").replace(/\\s+/g, " ").trim();
+      const lower = text.toLowerCase();
+      if (/successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered/.test(lower)) {
+        return { status: "success", message: "BlackBird displayed a reward-claim success message." };
+      }
+      if (/already claimed/.test(lower)) {
+        return { status: "already_claimed", message: "BlackBird reported that the reward was already claimed." };
+      }
+      if (/invalid unique id|invalid player id|unable to claim|claim failed|something went wrong/.test(lower)) {
+        return { status: "failed", message: "BlackBird displayed a claim error. Check the page manually." };
+      }
+      return { status: "unverified", message: "The page did not display a recognizable final claim result. Check BlackBird manually; the workflow will not report success." };
+    });
+
+    if (result.status === "failed" || result.status === "unverified") {
+      throw new Error(result.message);
+    }
+    logger("success", result.message);
+    return result;
   } finally {
     await browser.close();
     logger("info", "Browser closed.");
