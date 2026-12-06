@@ -1,4 +1,4 @@
-name: Monitor 8 Ball Pool rewards
+name: Claim and monitor 8 Ball Pool Daily Reward
 
 on:
   # GitHub cron uses UTC: 14:00 UTC = 7:30 PM Asia/Kolkata.
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  monitor-rewards:
+  claim-and-monitor:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Inspect official shop (read-only)
+      - name: Open official shop and claim Daily Reward if available
         env:
           EIGHT_BALL_POOL_UNIQUE_ID: ${{ secrets.EIGHT_BALL_POOL_UNIQUE_ID }}
         run: npm run start
@@ -39,4 +39,4 @@ jobs:
           git config user.email "64204611+vishwamartur@users.noreply.github.com"
           git config user.name "GitHub Actions"
           git add REWARD_STATUS.md
-          git diff --cached --quiet || (git commit -m "Update reward availability" && git push)
+          git diff --cached --quiet || (git commit -m "Update reward claim status" && git push)
