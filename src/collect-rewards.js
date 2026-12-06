@@ -47,7 +47,7 @@ export const collectRewards = async (userUniqueID) => {
     await idInput.type(userUniqueID, { delay: 35 });
 
     const continueSelector =
-      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Log in") or contains(normalize-space(.), "Sign in") or contains(normalize-space(.), "Get started")]';
+      'xpath///button[contains(normalize-space(.), "Go") or contains(normalize-space(.), "Submit") or contains(normalize-space(.), "Continue") or contains(normalize-space(.), "Login") or contains(normalize-space(.), "Confirm") or contains(normalize-space(.), "Start")]';
     const continueButton = await page.waitForSelector(continueSelector, { visible: true });
     await continueButton.click();
 
@@ -96,18 +96,14 @@ export const collectRewards = async (userUniqueID) => {
           card
         );
         dailyRewardClaimed = true;
-        logger("success", 'Daily Reward confirmed by the updated card or success toast.');
+        logger("success", "Daily Reward confirmed by the updated card or success toast.");
       } catch (error) {
-        const diagnostic = await page.evaluate(() => ({
+        const diagnostic = await page.evaluate((targetCard) => ({
           bodyText: (document.body.innerText || "").replace(/\s+/g, " ").trim().slice(-1500),
-          cardText: cardTextForDiagnostic(),
-        }));
+          cardText: (targetCard?.innerText || "").replace(/\s+/g, " ").trim().slice(-1500),
+        }), card);
 
-        function cardTextForDiagnostic() {
-          return "";
-        }
-
-        logger("error", `Claim confirmation timed out. Page: ${diagnostic.bodyText.slice(-500)}`);
+        logger("error", `Claim confirmation timed out. Page: ${diagnostic.bodyText.slice(-500)} Card: ${diagnostic.cardText.slice(-500)}`);
         throw error;
       }
       break;
