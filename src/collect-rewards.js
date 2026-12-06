@@ -8,7 +8,7 @@ import { logger } from "./logger.js";
  * @returns {Promise<Array<{name:string,status:string,quantity:string}>>}
  */
 export const collectRewards = async (userUniqueID) => {
-  if (!/^\\d{6,15}$/.test(userUniqueID)) {
+  if (!/^\d{6,15}$/.test(userUniqueID)) {
     throw new Error("8BP_UNIQUE_ID must contain 6–15 digits.");
   }
 
@@ -59,11 +59,11 @@ export const collectRewards = async (userUniqueID) => {
     let dailyRewardClaimed = false;
     for (const card of cards) {
       const name = await card.$eval("h3", (el) => el.textContent?.trim() || "").catch(() => "");
-      if (!/^Daily Reward\\b/i.test(name)) continue;
+      if (!/^Daily Reward\b/i.test(name)) continue;
 
       const button = await card.$("button");
       if (!button) continue;
-      const buttonText = await button.evaluate((el) => (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim());
+      const buttonText = await button.evaluate((el) => (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim());
       if (buttonText !== "Claim") {
         logger("info", `Daily Reward not claimable (button: "${buttonText || "not found"}").`);
         break;
@@ -94,13 +94,13 @@ export const collectRewards = async (userUniqueID) => {
     const rewards = await page.$$eval(".product-list-item", (items) =>
       items.map((card) => {
         const button = card.querySelector("button");
-        const buttonText = (button?.innerText || button?.textContent || "").replace(/\\s+/g, " ").trim();
-        const cardText = (card.innerText || "").replace(/\\s+/g, " ").trim();
+        const buttonText = (button?.innerText || button?.textContent || "").replace(/\s+/g, " ").trim();
+        const cardText = (card.innerText || "").replace(/\s+/g, " ").trim();
         const name = card.querySelector("h3")?.textContent?.trim() || "Unknown reward";
         const quantity = card.querySelector(".amount-text")?.textContent?.trim() || "";
         let status = "unknown";
 
-        if (/\\b(claimed|collected|owned)\\b/i.test(buttonText + " " + cardText)) {
+        if (/\b(claimed|collected|owned)\b/i.test(buttonText + " " + cardText)) {
           status = "claimed";
         } else if (/^Claim$/i.test(buttonText)) {
           status = "available";
