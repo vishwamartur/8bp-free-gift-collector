@@ -23,7 +23,7 @@ const FAILURE = /invalid unique id|invalid player id|unable to claim|claim faile
 
 async function readVisibleResponses(page) {
   return page.evaluate((selectors) => {
-    const normalize = value => (value || "").replace(/\\s+/g, " ").trim();
+    const normalize = value => (value || "").replace(/\s+/g, " ").trim();
     return [...document.querySelectorAll(selectors)]
       .filter(el => el.getClientRects().length)
       .map(el => normalize(el.innerText || el.textContent))
@@ -34,7 +34,7 @@ async function readVisibleResponses(page) {
 }
 
 export const collectRewards = async (userUniqueID) => {
-  if (!/^\\d{6,15}$/.test(userUniqueID || "")) {
+  if (!/^\d{6,15}$/.test(userUniqueID || "")) {
     throw new Error("EIGHT_BALL_POOL_UNIQUE_ID secret must contain 6–15 digits.");
   }
 
@@ -86,7 +86,7 @@ export const collectRewards = async (userUniqueID) => {
         .find(el => {
           if (!el.getClientRects().length || el.disabled) return false;
           const label = (el.innerText || el.value || el.textContent || "")
-            .replace(/\\s+/g, " ").trim().toLowerCase();
+            .replace(/\s+/g, " ").trim().toLowerCase();
           return label.includes("claim rewards");
         }) || null
     );
@@ -101,7 +101,7 @@ export const collectRewards = async (userUniqueID) => {
       const elements = [...document.querySelectorAll(selectors)];
       return elements.some(el => {
         if (!el.getClientRects().length) return false;
-        const text = (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
+        const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
         return text.length > 0 && text.length <= 600 &&
           /successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered|already claimed|already collected|already received|invalid unique id|invalid player id|unable to claim|claim failed|something went wrong|please try again/i.test(text);
       });
@@ -109,11 +109,11 @@ export const collectRewards = async (userUniqueID) => {
 
     const visibleMessages = await readVisibleResponses(page);
     const pageText = await page.evaluate(() =>
-      (document.body?.innerText || "").replace(/\\s+/g, " ").trim()
+      (document.body?.innerText || "").replace(/\s+/g, " ").trim()
     );
 
     // Never classify from the full page text: it contains unrelated article copy.
-    const evidence = [dialogMessage, ...visibleMessages].filter(Boolean).join("\\n");
+    const evidence = [dialogMessage, ...visibleMessages].filter(Boolean).join("\n");
     let result;
     if (SUCCESS.test(evidence)) {
       result = { status: "success", message: "BlackBird displayed a success response. Verify the reward in-game as well." };
@@ -137,7 +137,7 @@ export const collectRewards = async (userUniqueID) => {
       "",
       "Page errors:",
       ...pageErrors
-    ].join("\\n"), "utf8");
+    ].join("\n"), "utf8");
 
     logger(result.status === "success" || result.status === "already_claimed" ? "success" : "error", result.message);
     return result;
@@ -145,7 +145,7 @@ export const collectRewards = async (userUniqueID) => {
     if (page) {
       await page.screenshot({ path: "artifacts/claim-debug.png", fullPage: true }).catch(() => {});
       const pageText = await page.evaluate(() =>
-        (document.body?.innerText || "").replace(/\\s+/g, " ").trim()
+        (document.body?.innerText || "").replace(/\s+/g, " ").trim()
       ).catch(() => "");
       await fs.writeFile("artifacts/claim-debug.txt", [
         "Automation error: " + error.message,
@@ -154,7 +154,7 @@ export const collectRewards = async (userUniqueID) => {
         pageText.slice(-12000),
         "Page errors:",
         ...pageErrors
-      ].join("\\n"), "utf8").catch(() => {});
+      ].join("\n"), "utf8").catch(() => {});
     }
     throw error;
   } finally {
