@@ -38,7 +38,7 @@ jobs:
         run: npm run start
       - name: Upload claim diagnostics
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: claim-diagnostics
           path: artifacts/
@@ -56,7 +56,7 @@ jobs:
             git commit -m "Update reward claim status"
             for attempt in 1 2 3; do
               git fetch origin main
-              if git rebase origin/main; then
+              if git rebase -X theirs origin/main; then
                 if git push; then
                   exit 0
                 fi
