@@ -38,7 +38,7 @@ const report = [
   "",
   "> A success status is written only when a recognizable response appears in a visible response element or dialog. Verify the reward in-game as well.",
   ""
-].join("\\n");
+].join("\n");
 
 await fs.writeFile("CLAIM_STATUS.md", report, "utf8");
 logger(result.status === "success" || result.status === "already_claimed" ? "success" : "error", "CLAIM_STATUS.md updated.");
