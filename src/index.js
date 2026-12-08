@@ -4,12 +4,21 @@ import { logger } from "./logger.js";
 
 const userUniqueID = process.env.EIGHT_BALL_POOL_UNIQUE_ID?.trim() || "2908606723";
 
-const result = await collectRewards(userUniqueID);
 const date = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "full",
   timeStyle: "short",
   timeZone: "Asia/Kolkata",
 }).format(new Date());
+
+let result;
+try {
+  result = await collectRewards(userUniqueID);
+} catch (error) {
+  result = {
+    status: "failed",
+    message: error?.message || "Unexpected automation error. See the diagnostic artifact.",
+  };
+}
 
 const report = [
   "# 8 Ball Pool reward claim status",
@@ -20,9 +29,13 @@ const report = [
   "",
   result.message,
   "",
-  "> A success status is written only when BlackBird's page displays a recognizable success message. Verify the reward in-game as well.",
+  "> A success status is written only when BlackBird displays a recognizable success message. Verify the reward in-game as well.",
   "",
 ].join("\n");
 
 await fs.writeFile("CLAIM_STATUS.md", report, "utf8");
-logger("success", "CLAIM_STATUS.md updated.");
+logger(result.status === "success" || result.status === "already_claimed" ? "success" : "error", "CLAIM_STATUS.md updated.");
+
+if (result.status === "failed" || result.status === "unverified") {
+  process.exitCode = 1;
+}
