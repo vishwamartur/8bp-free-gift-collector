@@ -2,22 +2,29 @@ import fs from "node:fs/promises";
 import { collectRewards } from "./collect-rewards.js";
 import { logger } from "./logger.js";
 
-const userUniqueID = process.env.EIGHT_BALL_POOL_UNIQUE_ID?.trim() || "2908606723";
+const userUniqueID = process.env.EIGHT_BALL_POOL_UNIQUE_ID?.trim();
 
 const date = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "full",
   timeStyle: "short",
-  timeZone: "Asia/Kolkata",
+  timeZone: "Asia/Kolkata"
 }).format(new Date());
 
 let result;
-try {
-  result = await collectRewards(userUniqueID);
-} catch (error) {
+if (!userUniqueID) {
   result = {
     status: "failed",
-    message: error?.message || "Unexpected automation error. See the diagnostic artifact.",
+    message: "Missing EIGHT_BALL_POOL_UNIQUE_ID. Add it as a GitHub Actions repository secret; the player ID is intentionally not stored in source code."
   };
+} else {
+  try {
+    result = await collectRewards(userUniqueID);
+  } catch (error) {
+    result = {
+      status: "failed",
+      message: error?.message || "Unexpected automation error. See the diagnostic artifact."
+    };
+  }
 }
 
 const report = [
@@ -29,9 +36,9 @@ const report = [
   "",
   result.message,
   "",
-  "> A success status is written only when BlackBird displays a recognizable success message. Verify the reward in-game as well.",
-  "",
-].join("\n");
+  "> A success status is written only when a recognizable response appears in a visible response element or dialog. Verify the reward in-game as well.",
+  ""
+].join("\\n");
 
 await fs.writeFile("CLAIM_STATUS.md", report, "utf8");
 logger(result.status === "success" || result.status === "already_claimed" ? "success" : "error", "CLAIM_STATUS.md updated.");
