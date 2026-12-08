@@ -52,4 +52,20 @@ jobs:
           git config user.email "64204611+vishwamartur@users.noreply.github.com"
           git config user.name "GitHub Actions"
           git add CLAIM_STATUS.md
-          git diff --cached --quiet || (git commit -m "Update reward claim status" && git push)
+          if ! git diff --cached --quiet; then
+            git commit -m "Update reward claim status"
+            # Sync with main before pushing, since another workflow may have updated it.
+            for attempt in 1 2 3; do
+              git fetch origin main
+              if git rebase origin/main; then
+                if git push; then
+                  exit 0
+                fi
+              else
+                git rebase --abort || true
+              fi
+              sleep 2
+            done
+            echo "Unable to push claim report after 3 attempts."
+            exit 1
+          fi
