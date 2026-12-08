@@ -36,6 +36,14 @@ jobs:
         env:
           EIGHT_BALL_POOL_UNIQUE_ID: ${{ secrets.EIGHT_BALL_POOL_UNIQUE_ID }}
         run: npm run start
+      - name: Upload claim diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: claim-diagnostics
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Commit claim result
         if: always()
         env:
