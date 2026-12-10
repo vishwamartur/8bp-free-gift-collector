@@ -17,7 +17,7 @@ const RESPONSE_SELECTORS = [
   '[class*="message"]'
 ].join(", ");
 
-const SUCCESS = /successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered/i;
+const SUCCESS = /successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered|successful claim\s*:\s*\d+/i;
 const ALREADY = /already claimed|already collected|already received/i;
 const FAILURE = /invalid unique id|invalid player id|unable to claim|claim failed|something went wrong|please try again/i;
 
@@ -31,6 +31,18 @@ async function readVisibleResponses(page) {
       .filter((text, index, all) => all.indexOf(text) === index)
       .slice(-20);
   }, RESPONSE_SELECTORS);
+}
+
+async function readVisibleClaimResult(page) {
+  return page.evaluate(() => {
+    const normalize = value => (value || "").replace(/\s+/g, " ").trim();
+    const matches = [...document.querySelectorAll("body *")]
+      .filter(el => el.getClientRects().length)
+      .map(el => normalize(el.innerText || el.textContent))
+      .filter(text => text.length >= 18 && text.length <= 1200)
+      .filter(text => /successful claim\s*:\s*\d+/i.test(text));
+    return matches.sort((a, b) => a.length - b.length)[0] || "";
+  });
 }
 
 export const collectRewards = async (userUniqueID) => {
@@ -96,24 +108,32 @@ export const collectRewards = async (userUniqueID) => {
     logger("info", "Submitting the Unique ID once through BlackBird's visible form.");
     await button.asElement().click();
 
-    // Only response widgets/dialogs count. Article/body text is diagnostic only.
+    // Wait for known response widgets or BlackBird's explicit success-result card.
     await page.waitForFunction(selectors => {
-      const elements = [...document.querySelectorAll(selectors)];
-      return elements.some(el => {
+      const normalize = value => (value || "").replace(/\s+/g, " ").trim();
+      const widgetMatch = [...document.querySelectorAll(selectors)].some(el => {
         if (!el.getClientRects().length) return false;
-        const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        const text = normalize(el.innerText || el.textContent);
         return text.length > 0 && text.length <= 600 &&
           /successfully claimed|rewards claimed|claim successful|successfully delivered|rewards delivered|already claimed|already collected|already received|invalid unique id|invalid player id|unable to claim|claim failed|something went wrong|please try again/i.test(text);
       });
+      const claimCardMatch = [...document.querySelectorAll("body *")].some(el => {
+        if (!el.getClientRects().length) return false;
+        const text = normalize(el.innerText || el.textContent);
+        return text.length >= 18 && text.length <= 1200 &&
+          /successful claim\\s*:\\s*\\d+/i.test(text);
+      });
+      return widgetMatch || claimCardMatch;
     }, { timeout: 25000 }, RESPONSE_SELECTORS).catch(() => null);
 
     const visibleMessages = await readVisibleResponses(page);
+    const visibleClaimResult = await readVisibleClaimResult(page);
     const pageText = await page.evaluate(() =>
       (document.body?.innerText || "").replace(/\s+/g, " ").trim()
     );
 
     // Never classify from the full page text: it contains unrelated article copy.
-    const evidence = [dialogMessage, ...visibleMessages].filter(Boolean).join("\n");
+    const evidence = [dialogMessage, visibleClaimResult, ...visibleMessages].filter(Boolean).join("\n");
     let result;
     if (SUCCESS.test(evidence)) {
       result = { status: "success", message: "BlackBird displayed a success response. Verify the reward in-game as well." };
@@ -129,6 +149,8 @@ export const collectRewards = async (userUniqueID) => {
     await fs.writeFile("artifacts/claim-debug.txt", [
       "Result: " + result.status,
       "Dialog: " + (dialogMessage || "(none)"),
+      "Visible claim-result section:",
+      visibleClaimResult || "(none)",
       "Visible response elements:",
       ...visibleMessages,
       "",
