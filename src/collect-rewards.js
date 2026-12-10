@@ -121,7 +121,7 @@ export const collectRewards = async (userUniqueID) => {
         if (!el.getClientRects().length) return false;
         const text = normalize(el.innerText || el.textContent);
         return text.length >= 18 && text.length <= 1200 &&
-          /successful claim\\s*:\\s*\\d+/i.test(text);
+          /successful claim\s*:\s*\d+/i.test(text);
       });
       return widgetMatch || claimCardMatch;
     }, { timeout: 25000 }, RESPONSE_SELECTORS).catch(() => null);
