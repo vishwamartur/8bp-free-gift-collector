@@ -1,9 +1,9 @@
 # 8 Ball Pool reward claim status
 
-Last attempt: **Tuesday, 22 December 2026 at 3:26 am (Asia/Kolkata)**
+Last attempt: **Wednesday, 23 December 2026 at 1:42 am (Asia/Kolkata)**
 
-Status: **success**
+Status: **unverified**
 
-BlackBird displayed a success response. Verify the reward in-game as well.
+No recognizable response widget or dialog appeared. The claim result is unverified; check BlackBird manually.
 
 > A success status is written only when a recognizable response appears in a visible response element or dialog. Verify the reward in-game as well.
