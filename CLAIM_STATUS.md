@@ -1,9 +1,9 @@
 # 8 Ball Pool reward claim status
 
-Last attempt: **Saturday, 26 December 2026 at 4:57 am (Asia/Kolkata)**
+Last attempt: **Saturday, 26 December 2026 at 4:58 am (Asia/Kolkata)**
 
 Status: **failed**
 
-Waiting failed: 30000ms exceeded
+BlackBird has replaced the ID-only claim form with a 'Connect my game' account-linking flow. Manual game linking is required before automated claiming can continue; no login or game credentials were attempted.
 
 > A success status is written only when a recognizable response appears in a visible response element or dialog. Verify the reward in-game as well.
