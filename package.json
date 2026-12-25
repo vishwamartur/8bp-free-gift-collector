@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "setup": "node src/setup.js"
+    "setup": "node src/setup.js",
+    "test": "node --check src/index.js && node --check src/collect-rewards.js && node --check src/logger.js && node --check src/utils.js && node --check src/update-readme.js && node --check src/update-status.js && node --check src/setup.js"
   },
   "keywords": [],
   "author": "Aditeya Srivastava",
