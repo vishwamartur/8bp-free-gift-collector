@@ -76,6 +76,21 @@ export const collectRewards = async (userUniqueID) => {
     logger("info", "Opening BlackBird's public ID-only reward claim page.");
     await page.goto(CLAIM_URL, { waitUntil: "domcontentloaded", timeout: 45000 });
 
+    // BlackBird's current page uses an account-linking flow rather than the old
+    // public Unique ID form. Detect that change explicitly instead of waiting
+    // 30 seconds for a field that no longer exists or attempting a login.
+    const accountLinkingRequired = await page.evaluate(() =>
+      [...document.querySelectorAll("button, a, [role=button]")]
+        .some(el => el.getClientRects().length &&
+          /connect my game/i.test((el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim()))
+    );
+    if (accountLinkingRequired) {
+      throw new Error(
+        "BlackBird has replaced the ID-only claim form with a 'Connect my game' account-linking flow. " +
+        "Manual game linking is required before automated claiming can continue; no login or game credentials were attempted."
+      );
+    }
+
     const inputSelector = 'input:not([type="hidden"])';
     await page.waitForFunction(selector => [...document.querySelectorAll(selector)].some(el =>
       el.getClientRects().length &&
