@@ -1,6 +1,6 @@
 # 8 Ball Pool reward claim status
 
-Last attempt: **Thursday, 31 December 2026 at 5:16 am (Asia/Kolkata)**
+Last attempt: **Friday, 1 January 2027 at 2:17 am (Asia/Kolkata)**
 
 Status: **failed**
 
